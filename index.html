@@ -3,10 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Doc & Media Vault · PDFs & Images</title>
+<title>DocCompress · PDF Document Compressor</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <style>
 :root {
   --ink: #0f172a;
@@ -1297,11 +1299,558 @@ body {
 @keyframes spinLoader {
   100% { transform: rotate(360deg); }
 }
+
+/* Keep hidden legacy codebase strictly invisible */
+#vaultCodebaseHidden {
+  display: none !important;
+}
+
+/* Document Compressor UI */
+.dc-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 420px) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+.dc-logo {
+  background: linear-gradient(135deg, #0ea5e9, #2563eb);
+  box-shadow: 0 6px 16px rgba(14, 165, 233, 0.28);
+}
+.dc-drop {
+  min-height: 210px;
+  padding: 24px 18px;
+}
+.dc-preset-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 18px;
+}
+.dc-preset-btn {
+  text-align: left;
+  padding: 12px 13px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--line);
+  background: #ffffff;
+  cursor: pointer;
+  font-family: inherit;
+  transition: all 0.15s ease;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.dc-preset-btn:hover {
+  border-color: var(--blue-border);
+  background: #f8fbff;
+}
+.dc-preset-btn.active {
+  border-color: var(--blue);
+  background: var(--blue-light);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+}
+.dc-preset-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.dc-preset-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.dc-preset-tag {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  color: var(--ink-secondary);
+}
+.dc-preset-btn.active .dc-preset-tag {
+  background: var(--blue);
+  color: #ffffff;
+}
+.dc-preset-desc {
+  font-size: 11.5px;
+  color: var(--muted);
+  line-height: 1.35;
+}
+.dc-controls-box {
+  margin-top: 16px;
+  padding: 14px;
+  border-radius: var(--radius-md);
+  background: #f8fafc;
+  border: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.dc-control-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.dc-control-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+.dc-range {
+  width: 100%;
+  accent-color: var(--blue);
+  cursor: pointer;
+}
+.dc-range:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.dc-select {
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line-strong);
+  background: #ffffff;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink);
+}
+.dc-select:disabled {
+  background: #f1f5f9;
+  color: var(--muted);
+  cursor: not-allowed;
+}
+.dc-checks {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.dc-check {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ink-secondary);
+  cursor: pointer;
+  user-select: none;
+}
+.dc-check input {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--blue);
+  cursor: pointer;
+}
+.dc-primary-actions {
+  margin-top: 16px;
+  display: flex;
+  gap: 10px;
+}
+.dc-primary-actions .btn {
+  width: 100%;
+  padding: 12px 18px;
+  font-size: 14px;
+}
+.dc-summary-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.dc-stat-pill {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: var(--ink-secondary);
+  border: 1px solid var(--line);
+}
+.dc-stat-pill.saved {
+  background: var(--green-light);
+  color: #047857;
+  border-color: var(--green-border);
+}
+.dc-queue-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+.dc-queue-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.dc-item {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: 14px;
+  background: #ffffff;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.dc-item:hover {
+  border-color: var(--line-strong);
+  box-shadow: var(--shadow-sm);
+}
+.dc-item-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.dc-pdf-badge {
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  background: var(--red-light);
+  color: var(--red);
+  border: 1px solid var(--red-border);
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 800;
+  flex: none;
+}
+.dc-item-info {
+  flex: 1;
+  min-width: 0;
+}
+.dc-item-name {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dc-item-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 3px;
+}
+.dc-size-arrow {
+  font-weight: 600;
+  color: var(--ink);
+}
+.dc-saved-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: var(--green-light);
+  color: #047857;
+  border: 1px solid var(--green-border);
+}
+.dc-saved-badge.neutral {
+  background: #f1f5f9;
+  color: var(--muted);
+  border-color: var(--line);
+}
+.dc-item-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.dc-progress-wrap {
+  margin-top: 10px;
+}
+.dc-progress-bar {
+  height: 5px;
+  width: 100%;
+  background: #e2e8f0;
+  border-radius: 999px;
+  overflow: hidden;
+}
+.dc-progress-fill {
+  height: 100%;
+  width: 0%;
+  background: var(--blue);
+  transition: width 0.2s ease, background 0.2s ease;
+}
+.dc-progress-fill.done {
+  background: var(--green);
+}
+.dc-progress-fill.error {
+  background: var(--red);
+}
+.dc-progress-text {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11.5px;
+  color: var(--muted);
+  margin-top: 5px;
+}
+.dc-empty {
+  text-align: center;
+  padding: 48px 20px;
+  border: 1.5px dashed var(--line);
+  border-radius: var(--radius-md);
+  color: var(--muted);
+}
+.dc-empty svg {
+  width: 42px;
+  height: 42px;
+  margin-bottom: 10px;
+  color: var(--muted-light);
+}
+.dc-preview-frame {
+  width: 100%;
+  height: 70vh;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: #f1f5f9;
+}
+@media (max-width: 960px) {
+  .dc-grid {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 600px) {
+  .dc-preset-grid {
+    grid-template-columns: 1fr;
+  }
+  .dc-item-top {
+    flex-wrap: wrap;
+  }
+  .dc-item-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}
 </style>
 </head>
 <body>
 <div class="toast-container" id="toastContainer"></div>
 
+<!-- ===================================================================== -->
+<!-- VISIBLE MAIN PAGE: DOCUMENT COMPRESSOR UI & FUNCTION ONLY              -->
+<!-- ===================================================================== -->
+<main class="wrap" id="dcMainApp">
+  <header class="top">
+    <div class="brand">
+      <span class="brand-logo dc-logo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+          <polyline points="14 2 14 8 20 8"/>
+          <path d="M9 15l3 3 3-3"/>
+          <path d="M12 12v6"/>
+        </svg>
+      </span>
+      <div class="brand-text">
+        <h2>DocCompress</h2>
+        <span>PDF Document Compressor · 100% Client-Side</span>
+      </div>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div class="eyebrow">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      <span>PRIVATE BROWSER PROCESSING</span>
+    </div>
+    <h1>Compress PDF Documents</h1>
+    <p>Shrink PDF file sizes directly inside your browser using adjustable quality levels. Your documents stay on your device and are never uploaded to any server.</p>
+  </section>
+
+  <section class="dc-grid">
+    <!-- Left Column: Dropzone & Compression Settings -->
+    <div class="card">
+      <div class="card-header">
+        <h2>Add PDF &amp; Settings</h2>
+        <p class="sub">Drop one or more PDF files and choose your compression level.</p>
+      </div>
+
+      <div class="drop dc-drop" id="dcDropArea">
+        <div class="drop-icon-group">
+          <div class="drop-pill pdf" title="PDF Documents">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M9 15l3 3 3-3"/><path d="M12 12v6"/></svg>
+          </div>
+        </div>
+        <strong>Drop PDF files here</strong>
+        <small>Drag &amp; drop anywhere on this page, or click to select PDFs</small>
+        <button class="btn" id="dcChooseBtn" type="button">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          <span>Select PDF Files</span>
+        </button>
+        <input id="dcFileInput" type="file" accept=".pdf,application/pdf" multiple hidden>
+      </div>
+
+      <div class="dc-preset-grid" id="dcPresetGrid">
+        <button type="button" class="dc-preset-btn" data-preset="extreme">
+          <div class="dc-preset-top">
+            <span class="dc-preset-name">Extreme</span>
+            <span class="dc-preset-tag">Max Save</span>
+          </div>
+          <span class="dc-preset-desc">Smallest file size · 42% quality, 1.0x</span>
+        </button>
+        <button type="button" class="dc-preset-btn active" data-preset="recommended">
+          <div class="dc-preset-top">
+            <span class="dc-preset-name">Recommended</span>
+            <span class="dc-preset-tag">Balanced</span>
+          </div>
+          <span class="dc-preset-desc">Great clarity &amp; size · 68% quality, 1.35x</span>
+        </button>
+        <button type="button" class="dc-preset-btn" data-preset="high">
+          <div class="dc-preset-top">
+            <span class="dc-preset-name">High Quality</span>
+            <span class="dc-preset-tag">Light</span>
+          </div>
+          <span class="dc-preset-desc">Sharp text &amp; graphics · 85% quality, 1.75x</span>
+        </button>
+        <button type="button" class="dc-preset-btn" data-preset="lossless">
+          <div class="dc-preset-top">
+            <span class="dc-preset-name">Lossless</span>
+            <span class="dc-preset-tag">Vector</span>
+          </div>
+          <span class="dc-preset-desc">Keep selectable text · stream optimize</span>
+        </button>
+      </div>
+
+      <div class="dc-controls-box">
+        <div class="dc-control-row">
+          <div class="dc-control-label-row">
+            <label for="dcQualityRange">Image / Page Quality</label>
+            <span id="dcQualityValue">68%</span>
+          </div>
+          <input type="range" id="dcQualityRange" class="dc-range" min="15" max="95" step="1" value="68">
+        </div>
+
+        <div class="dc-control-row">
+          <div class="dc-control-label-row">
+            <label for="dcScaleSelect">Render Resolution</label>
+          </div>
+          <select id="dcScaleSelect" class="dc-select">
+            <option value="0.85">0.85x · Compact (~61 DPI)</option>
+            <option value="1">1.0x · Standard (~72 DPI)</option>
+            <option value="1.35" selected>1.35x · Balanced (~97 DPI)</option>
+            <option value="1.75">1.75x · Crisp (~126 DPI)</option>
+            <option value="2">2.0x · High Detail (~144 DPI)</option>
+          </select>
+        </div>
+
+        <div class="dc-checks">
+          <label class="dc-check">
+            <input type="checkbox" id="dcGrayscaleCheck">
+            <span>Convert pages to grayscale (smaller scanned docs)</span>
+          </label>
+          <label class="dc-check">
+            <input type="checkbox" id="dcStripMetaCheck" checked>
+            <span>Strip document metadata</span>
+          </label>
+          <label class="dc-check">
+            <input type="checkbox" id="dcKeepSmallerCheck" checked>
+            <span>Prevent size increase (keep smaller output)</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="dc-primary-actions">
+        <button type="button" class="btn" id="dcCompressBtn" disabled>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+          <span id="dcCompressBtnLabel">Compress PDFs</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Right Column: Queue & Results -->
+    <div class="card">
+      <div class="files-card-header">
+        <div>
+          <h2>Compression Queue</h2>
+          <p class="sub">Inspect size savings, preview compressed pages, and download.</p>
+        </div>
+        <div class="dc-summary-pills" id="dcSummaryPills">
+          <span class="dc-stat-pill" id="dcTotalFilesPill">0 PDFs</span>
+          <span class="dc-stat-pill saved" id="dcTotalSavedPill" style="display:none">0% saved</span>
+        </div>
+      </div>
+
+      <div class="dc-queue-toolbar">
+        <span style="font-size:12.5px;color:var(--muted)" id="dcQueueSummaryText">Add PDF files on the left to begin compressing.</span>
+        <div style="display:flex;gap:8px;">
+          <button type="button" class="btn btn-secondary" id="dcDownloadAllBtn" style="padding:7px 12px;font-size:12.5px;" disabled>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 4v11m0 0 4-4m-4 4-4-4M5 19h14"/></svg>
+            <span>Download All</span>
+          </button>
+          <button type="button" class="btn btn-secondary" id="dcClearAllBtn" style="padding:7px 12px;font-size:12.5px;" disabled>
+            <span>Clear</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="dc-queue-list" id="dcQueueList">
+        <div class="dc-empty">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+            <polyline points="14 2 14 8 20 8"/>
+          </svg>
+          <div style="font-size:14px;font-weight:600;color:var(--ink-secondary);margin-bottom:4px;">No PDFs in queue</div>
+          <div style="font-size:13px;">Drop PDF documents here or click <strong>Select PDF Files</strong> to compress them locally.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- Compressed PDF Preview Modal -->
+<div class="modal-backdrop" id="dcPreviewModal">
+  <div class="lightbox-card" style="max-width:920px;width:94%;">
+    <div class="modal-header">
+      <div style="display:flex;align-items:center;gap:10px;min-width:0">
+        <span class="type-pill pdf">COMPRESSED PDF</span>
+        <h3 class="modal-title" id="dcPreviewTitle" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">PDF Preview</h3>
+      </div>
+      <button class="modal-close" id="dcClosePreviewModal" aria-label="Close preview">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="modal-body" style="padding:14px;">
+      <iframe id="dcPreviewFrame" class="dc-preview-frame" title="Compressed PDF preview"></iframe>
+    </div>
+    <div class="lightbox-footer">
+      <span style="font-size:12px;color:var(--muted)" id="dcPreviewMeta"></span>
+      <a class="btn" id="dcPreviewDownloadBtn" href="#" download>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 4v11m0 0 4-4m-4 4-4-4M5 19h14"/></svg>
+        <span>Download Compressed PDF</span>
+      </a>
+    </div>
+  </div>
+</div>
+
+<!-- Fullscreen Drag & Drop Overlay for Compressor -->
+<div class="global-drop-overlay" id="dcGlobalDropOverlay">
+  <div class="global-drop-card">
+    <div class="global-drop-icon">
+      <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+        <polyline points="17 8 12 3 7 8"/>
+        <line x1="12" y1="3" x2="12" y2="15"/>
+      </svg>
+    </div>
+    <h2 class="global-drop-title">Drop PDFs to Compress</h2>
+    <p class="global-drop-sub">Release anywhere to add PDF documents to the compression queue</p>
+    <div class="global-drop-tags">
+      <span class="global-drop-tag">PDF Documents (.pdf)</span>
+      <span class="global-drop-tag">100% Client-Side</span>
+    </div>
+  </div>
+</div>
+
+<!-- ===================================================================== -->
+<!-- HIDDEN CODEBASE: ORIGINAL VAULT UI (PRESERVED, NOT REMOVED)           -->
+<!-- ===================================================================== -->
+<div id="vaultCodebaseHidden" hidden aria-hidden="true" style="display:none !important;">
 <main class="wrap">
   <header class="top">
     <div class="brand">
@@ -1615,8 +2164,11 @@ body {
     <!-- Batch items injected here -->
   </div>
 </div>
+</div><!-- End #vaultCodebaseHidden -->
 
 <script>
+const SHOW_VAULT_MAIN_PAGE = false;
+if (SHOW_VAULT_MAIN_PAGE) {
 let files = [];
 let activeFile = null;
 let replacementFile = null;
@@ -2663,6 +3215,654 @@ if (savedCode) {
 } else {
   render();
 }
+} // End if (SHOW_VAULT_MAIN_PAGE)
+</script>
+
+<!-- Document Compressor Logic -->
+<script>
+(() => {
+  const dcToastContainer = document.getElementById('toastContainer');
+  const dcDropArea = document.getElementById('dcDropArea');
+  const dcChooseBtn = document.getElementById('dcChooseBtn');
+  const dcFileInput = document.getElementById('dcFileInput');
+  const dcPresetGrid = document.getElementById('dcPresetGrid');
+  const dcQualityRange = document.getElementById('dcQualityRange');
+  const dcQualityValue = document.getElementById('dcQualityValue');
+  const dcScaleSelect = document.getElementById('dcScaleSelect');
+  const dcGrayscaleCheck = document.getElementById('dcGrayscaleCheck');
+  const dcStripMetaCheck = document.getElementById('dcStripMetaCheck');
+  const dcKeepSmallerCheck = document.getElementById('dcKeepSmallerCheck');
+  const dcCompressBtn = document.getElementById('dcCompressBtn');
+  const dcCompressBtnLabel = document.getElementById('dcCompressBtnLabel');
+  const dcDownloadAllBtn = document.getElementById('dcDownloadAllBtn');
+  const dcClearAllBtn = document.getElementById('dcClearAllBtn');
+  const dcQueueList = document.getElementById('dcQueueList');
+  const dcTotalFilesPill = document.getElementById('dcTotalFilesPill');
+  const dcTotalSavedPill = document.getElementById('dcTotalSavedPill');
+  const dcQueueSummaryText = document.getElementById('dcQueueSummaryText');
+  const dcGlobalDropOverlay = document.getElementById('dcGlobalDropOverlay');
+
+  const dcPreviewModal = document.getElementById('dcPreviewModal');
+  const dcClosePreviewModal = document.getElementById('dcClosePreviewModal');
+  const dcPreviewTitle = document.getElementById('dcPreviewTitle');
+  const dcPreviewFrame = document.getElementById('dcPreviewFrame');
+  const dcPreviewMeta = document.getElementById('dcPreviewMeta');
+  const dcPreviewDownloadBtn = document.getElementById('dcPreviewDownloadBtn');
+
+  const PRESETS = {
+    extreme:     { quality: 42, scale: '1',    grayscale: false },
+    recommended: { quality: 68, scale: '1.35', grayscale: false },
+    high:        { quality: 85, scale: '1.75', grayscale: false },
+    lossless:    { quality: 95, scale: '1.35', grayscale: false }
+  };
+
+  let activePreset = 'recommended';
+  let queue = []; // { id, file, name, originalSize, pageCount, status, progress, statusMsg, compressedBytes, compressedUrl, compressedSize, note }
+  let isProcessing = false;
+  let idSeq = 1;
+
+  function dcFmtBytes(bytes) {
+    if (!bytes && bytes !== 0) return '0 B';
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';
+    return (bytes / 1048576).toFixed(2) + ' MB';
+  }
+
+  function dcShowToast(message, type = 'info') {
+    const toast = document.createElement('div');
+    toast.className = `toast ${type}`;
+    let iconSvg = '';
+    if (type === 'success') {
+      iconSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg>';
+    } else if (type === 'error') {
+      iconSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>';
+    } else {
+      iconSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>';
+    }
+    toast.innerHTML = `${iconSvg}<span>${dcEscapeHtml(message)}</span>`;
+    dcToastContainer.appendChild(toast);
+    setTimeout(() => {
+      toast.style.opacity = '0';
+      toast.style.transform = 'translateX(20px)';
+      setTimeout(() => toast.remove(), 250);
+    }, 3500);
+  }
+
+  function dcEscapeHtml(str) {
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function configurePdfWorker() {
+    if (window.pdfjsLib && !window.pdfjsLib.GlobalWorkerOptions.workerSrc) {
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+        'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+  }
+  configurePdfWorker();
+
+  function applyPreset(presetName) {
+    activePreset = presetName;
+    dcPresetGrid.querySelectorAll('.dc-preset-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.preset === presetName);
+    });
+    const isLossless = presetName === 'lossless';
+    dcQualityRange.disabled = isLossless;
+    dcScaleSelect.disabled = isLossless;
+    dcGrayscaleCheck.disabled = isLossless;
+
+    if (!isLossless && PRESETS[presetName]) {
+      dcQualityRange.value = PRESETS[presetName].quality;
+      dcQualityValue.textContent = PRESETS[presetName].quality + '%';
+      dcScaleSelect.value = PRESETS[presetName].scale;
+    } else if (isLossless) {
+      dcQualityValue.textContent = 'Lossless';
+    }
+  }
+
+  dcPresetGrid.querySelectorAll('.dc-preset-btn').forEach(btn => {
+    btn.addEventListener('click', () => applyPreset(btn.dataset.preset));
+  });
+
+  dcQualityRange.addEventListener('input', () => {
+    dcQualityValue.textContent = dcQualityRange.value + '%';
+    if (activePreset !== 'lossless') {
+      dcPresetGrid.querySelectorAll('.dc-preset-btn').forEach(b => b.classList.remove('active'));
+      activePreset = 'custom';
+    }
+  });
+
+  dcScaleSelect.addEventListener('change', () => {
+    if (activePreset !== 'lossless') {
+      dcPresetGrid.querySelectorAll('.dc-preset-btn').forEach(b => b.classList.remove('active'));
+      activePreset = 'custom';
+    }
+  });
+
+  function getOutputFilename(originalName) {
+    const clean = originalName.replace(/\.pdf$/i, '');
+    return `${clean}-compressed.pdf`;
+  }
+
+  function addPdfFiles(fileList) {
+    const incoming = Array.from(fileList || []);
+    let added = 0;
+    let skipped = 0;
+
+    for (const f of incoming) {
+      const isPdf = f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
+      if (!isPdf) {
+        skipped++;
+        continue;
+      }
+      queue.push({
+        id: idSeq++,
+        file: f,
+        name: f.name,
+        originalSize: f.size,
+        pageCount: null,
+        status: 'ready', // 'ready' | 'processing' | 'done' | 'error'
+        progress: 0,
+        statusMsg: 'Ready to compress',
+        compressedBytes: null,
+        compressedUrl: null,
+        compressedSize: null,
+        note: ''
+      });
+      added++;
+    }
+
+    if (skipped > 0) {
+      dcShowToast(`Skipped ${skipped} non-PDF file${skipped > 1 ? 's' : ''}. Only PDF files are supported.`, 'error');
+    }
+    if (added > 0) {
+      dcShowToast(`Added ${added} PDF file${added > 1 ? 's' : ''} to queue.`, 'info');
+    }
+    renderQueue();
+  }
+
+  function updateSummary() {
+    const totalFiles = queue.length;
+    const doneItems = queue.filter(i => i.status === 'done' && i.compressedSize !== null);
+    const hasPending = queue.some(i => i.status === 'ready' || i.status === 'error');
+
+    dcTotalFilesPill.textContent = `${totalFiles} PDF${totalFiles === 1 ? '' : 's'}`;
+    dcCompressBtn.disabled = isProcessing || totalFiles === 0;
+    dcClearAllBtn.disabled = isProcessing || totalFiles === 0;
+    dcDownloadAllBtn.disabled = isProcessing || doneItems.length === 0;
+
+    if (isProcessing) {
+      dcCompressBtnLabel.textContent = 'Compressing...';
+    } else if (totalFiles > 0 && !hasPending && doneItems.length === totalFiles) {
+      dcCompressBtnLabel.textContent = 'Re-compress All PDFs';
+    } else {
+      dcCompressBtnLabel.textContent = totalFiles > 1 ? `Compress ${totalFiles} PDFs` : 'Compress PDF';
+    }
+
+    if (doneItems.length > 0) {
+      const origSum = doneItems.reduce((s, i) => s + i.originalSize, 0);
+      const compSum = doneItems.reduce((s, i) => s + i.compressedSize, 0);
+      const savedBytes = Math.max(0, origSum - compSum);
+      const pct = origSum > 0 ? Math.round((savedBytes / origSum) * 100) : 0;
+      dcTotalSavedPill.style.display = 'inline-flex';
+      dcTotalSavedPill.textContent = `${pct}% saved (${dcFmtBytes(savedBytes)})`;
+      dcQueueSummaryText.textContent = `${doneItems.length} of ${totalFiles} compressed · ${dcFmtBytes(origSum)} → ${dcFmtBytes(compSum)}`;
+    } else {
+      dcTotalSavedPill.style.display = 'none';
+      dcQueueSummaryText.textContent = totalFiles === 0
+        ? 'Add PDF files on the left to begin compressing.'
+        : `${totalFiles} PDF${totalFiles === 1 ? '' : 's'} ready. Click Compress to start.`;
+    }
+  }
+
+  function renderQueue() {
+    updateSummary();
+
+    if (queue.length === 0) {
+      dcQueueList.innerHTML = `
+        <div class="dc-empty">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+            <polyline points="14 2 14 8 20 8"/>
+          </svg>
+          <div style="font-size:14px;font-weight:600;color:var(--ink-secondary);margin-bottom:4px;">No PDFs in queue</div>
+          <div style="font-size:13px;">Drop PDF documents here or click <strong>Select PDF Files</strong> to compress them locally.</div>
+        </div>
+      `;
+      return;
+    }
+
+    dcQueueList.innerHTML = '';
+    for (const item of queue) {
+      const row = document.createElement('div');
+      row.className = 'dc-item';
+      row.dataset.id = item.id;
+
+      let savingsHtml = '';
+      if (item.status === 'done' && item.compressedSize !== null) {
+        const diff = item.originalSize - item.compressedSize;
+        const pct = item.originalSize > 0 ? Math.round((diff / item.originalSize) * 100) : 0;
+        const badgeClass = pct > 0 ? 'dc-saved-badge' : 'dc-saved-badge neutral';
+        const badgeText = pct > 0 ? `-${pct}%` : 'Optimal';
+        savingsHtml = `
+          <span class="dc-size-arrow">${dcFmtBytes(item.originalSize)} → ${dcFmtBytes(item.compressedSize)}</span>
+          <span class="${badgeClass}">${badgeText}</span>
+        `;
+      } else {
+        savingsHtml = `<span>${dcFmtBytes(item.originalSize)}</span>`;
+      }
+
+      const pagesHtml = item.pageCount ? `<span>· ${item.pageCount} page${item.pageCount === 1 ? '' : 's'}</span>` : '';
+      const fillClass = item.status === 'done' ? 'done' : (item.status === 'error' ? 'error' : '');
+
+      row.innerHTML = `
+        <div class="dc-item-top">
+          <div class="dc-pdf-badge">PDF</div>
+          <div class="dc-item-info">
+            <div class="dc-item-name" title="${dcEscapeHtml(item.name)}">${dcEscapeHtml(item.name)}</div>
+            <div class="dc-item-meta">
+              ${savingsHtml}
+              ${pagesHtml}
+            </div>
+          </div>
+          <div class="dc-item-actions">
+            ${item.status === 'done' ? `
+              <button type="button" class="action-btn" data-act="preview" title="Preview compressed PDF" aria-label="Preview">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+              </button>
+              <button type="button" class="action-btn" data-act="recompress" title="Re-compress with current settings" aria-label="Re-compress">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+              </button>
+              <button type="button" class="btn" data-act="download" style="padding:7px 12px;font-size:12px;">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 4v11m0 0 4-4m-4 4-4-4M5 19h14"/></svg>
+                <span>Download</span>
+              </button>
+            ` : `
+              <button type="button" class="action-btn" data-act="compressOne" title="Compress this PDF" aria-label="Compress" ${isProcessing ? 'disabled' : ''}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+              </button>
+            `}
+            <button type="button" class="action-btn danger" data-act="remove" title="Remove" aria-label="Remove" ${item.status === 'processing' ? 'disabled' : ''}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="dc-progress-wrap">
+          <div class="dc-progress-bar">
+            <div class="dc-progress-fill ${fillClass}" style="width:${item.progress}%"></div>
+          </div>
+          <div class="dc-progress-text">
+            <span>${dcEscapeHtml(item.note || item.statusMsg)}</span>
+            <span>${item.progress}%</span>
+          </div>
+        </div>
+      `;
+
+      row.querySelectorAll('[data-act]').forEach(btn => {
+        btn.addEventListener('click', () => handleItemAction(item.id, btn.dataset.act));
+      });
+
+      dcQueueList.appendChild(row);
+    }
+  }
+
+  function handleItemAction(id, action) {
+    const item = queue.find(q => q.id === id);
+    if (!item) return;
+
+    if (action === 'remove') {
+      if (item.compressedUrl) URL.revokeObjectURL(item.compressedUrl);
+      queue = queue.filter(q => q.id !== id);
+      renderQueue();
+      return;
+    }
+
+    if (action === 'download' && item.compressedUrl) {
+      triggerDownload(item.compressedUrl, getOutputFilename(item.name));
+      return;
+    }
+
+    if (action === 'preview' && item.compressedUrl) {
+      dcPreviewTitle.textContent = getOutputFilename(item.name);
+      dcPreviewFrame.src = item.compressedUrl;
+      dcPreviewMeta.textContent = `${dcFmtBytes(item.originalSize)} → ${dcFmtBytes(item.compressedSize)}${item.pageCount ? ` · ${item.pageCount} pages` : ''}`;
+      dcPreviewDownloadBtn.href = item.compressedUrl;
+      dcPreviewDownloadBtn.download = getOutputFilename(item.name);
+      dcPreviewModal.classList.add('active');
+      return;
+    }
+
+    if ((action === 'compressOne' || action === 'recompress') && !isProcessing) {
+      compressItems([item]);
+    }
+  }
+
+  function triggerDownload(url, filename) {
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+
+  async function losslessRepack(bytes, stripMetadata) {
+    const pdfDoc = await window.PDFLib.PDFDocument.load(bytes, {
+      ignoreEncryption: true,
+      updateMetadata: false
+    });
+    if (stripMetadata) {
+      pdfDoc.setTitle('');
+      pdfDoc.setAuthor('');
+      pdfDoc.setSubject('');
+      pdfDoc.setKeywords([]);
+      pdfDoc.setProducer('');
+      pdfDoc.setCreator('');
+    }
+    return await pdfDoc.save({ useObjectStreams: true, addDefaultPage: false });
+  }
+
+  async function canvasToJpegBytes(canvas, quality) {
+    return await new Promise((resolve, reject) => {
+      canvas.toBlob(async (blob) => {
+        if (!blob) return reject(new Error('Failed to encode page image.'));
+        const ab = await blob.arrayBuffer();
+        resolve(new Uint8Array(ab));
+      }, 'image/jpeg', quality);
+    });
+  }
+
+  function applyGrayscale(ctx, width, height) {
+    const imgData = ctx.getImageData(0, 0, width, height);
+    const d = imgData.data;
+    for (let i = 0; i < d.length; i += 4) {
+      const lum = (d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114) | 0;
+      d[i] = lum;
+      d[i + 1] = lum;
+      d[i + 2] = lum;
+    }
+    ctx.putImageData(imgData, 0, 0);
+  }
+
+  async function compressSingleItem(item) {
+    if (!window.PDFLib) {
+      throw new Error('PDF compression engine failed to load. Please check internet connection and reload.');
+    }
+
+    item.status = 'processing';
+    item.progress = 5;
+    item.note = '';
+    item.statusMsg = 'Reading PDF...';
+    renderQueue();
+
+    const originalBytes = new Uint8Array(await item.file.arrayBuffer());
+    const stripMetadata = dcStripMetaCheck.checked;
+    const keepSmaller = dcKeepSmallerCheck.checked;
+    const isLossless = activePreset === 'lossless';
+
+    if (isLossless || !window.pdfjsLib) {
+      item.statusMsg = 'Optimizing PDF object streams...';
+      item.progress = 55;
+      renderQueue();
+
+      const packed = await losslessRepack(originalBytes, stripMetadata);
+      const srcDoc = await window.PDFLib.PDFDocument.load(originalBytes, { ignoreEncryption: true });
+      item.pageCount = srcDoc.getPageCount();
+
+      let finalBytes = packed;
+      if (keepSmaller && packed.byteLength >= originalBytes.byteLength) {
+        finalBytes = originalBytes;
+        item.note = 'Already optimal — kept original size';
+      } else {
+        item.note = 'Lossless stream optimization complete';
+      }
+
+      finalizeCompressedItem(item, finalBytes);
+      return;
+    }
+
+    configurePdfWorker();
+    const quality = Number(dcQualityRange.value) / 100;
+    const scale = Number(dcScaleSelect.value) || 1.35;
+    const grayscale = dcGrayscaleCheck.checked;
+
+    let pdfJsDoc;
+    try {
+      const loadingTask = window.pdfjsLib.getDocument({ data: originalBytes.slice(0) });
+      pdfJsDoc = await loadingTask.promise;
+    } catch (workerErr) {
+      // Fallback without web worker if worker fails to load
+      const loadingTask = window.pdfjsLib.getDocument({ data: originalBytes.slice(0), disableWorker: true });
+      pdfJsDoc = await loadingTask.promise;
+    }
+
+    const numPages = pdfJsDoc.numPages;
+    item.pageCount = numPages;
+
+    const outPdf = await window.PDFLib.PDFDocument.create();
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d', { willReadFrequently: grayscale });
+
+    for (let pageNum = 1; pageNum <= numPages; pageNum++) {
+      item.statusMsg = `Compressing page ${pageNum} of ${numPages}...`;
+      item.progress = Math.min(90, Math.round((pageNum - 1) / numPages * 85) + 8);
+      renderQueue();
+
+      const page = await pdfJsDoc.getPage(pageNum);
+      const baseViewport = page.getViewport({ scale: 1 });
+      const renderViewport = page.getViewport({ scale });
+
+      canvas.width = Math.max(1, Math.floor(renderViewport.width));
+      canvas.height = Math.max(1, Math.floor(renderViewport.height));
+
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      await page.render({ canvasContext: ctx, viewport: renderViewport }).promise;
+
+      if (grayscale) {
+        applyGrayscale(ctx, canvas.width, canvas.height);
+      }
+
+      const jpgBytes = await canvasToJpegBytes(canvas, quality);
+      const embeddedImg = await outPdf.embedJpg(jpgBytes);
+
+      const newPage = outPdf.addPage([baseViewport.width, baseViewport.height]);
+      newPage.drawImage(embeddedImg, {
+        x: 0,
+        y: 0,
+        width: baseViewport.width,
+        height: baseViewport.height
+      });
+
+      page.cleanup();
+    }
+
+    canvas.width = 0;
+    canvas.height = 0;
+
+    item.statusMsg = 'Finalizing compressed PDF...';
+    item.progress = 94;
+    renderQueue();
+
+    if (stripMetadata) {
+      outPdf.setTitle('');
+      outPdf.setAuthor('');
+      outPdf.setSubject('');
+      outPdf.setKeywords([]);
+      outPdf.setProducer('');
+      outPdf.setCreator('');
+    }
+
+    let finalBytes = await outPdf.save({ useObjectStreams: true });
+
+    if (keepSmaller && finalBytes.byteLength >= originalBytes.byteLength) {
+      const losslessBytes = await losslessRepack(originalBytes, stripMetadata).catch(() => originalBytes);
+      if (losslessBytes.byteLength < originalBytes.byteLength) {
+        finalBytes = losslessBytes;
+        item.note = 'Used lossless optimization (smaller than re-encode)';
+      } else {
+        finalBytes = originalBytes;
+        item.note = 'Already optimal — kept original size';
+      }
+    } else {
+      item.note = `Compressed at ${Math.round(quality * 100)}% quality (${scale}x${grayscale ? ', grayscale' : ''})`;
+    }
+
+    finalizeCompressedItem(item, finalBytes);
+  }
+
+  function finalizeCompressedItem(item, finalBytes) {
+    if (item.compressedUrl) URL.revokeObjectURL(item.compressedUrl);
+    const blob = new Blob([finalBytes], { type: 'application/pdf' });
+    item.compressedBytes = finalBytes;
+    item.compressedSize = finalBytes.byteLength;
+    item.compressedUrl = URL.createObjectURL(blob);
+    item.status = 'done';
+    item.progress = 100;
+    item.statusMsg = 'Done';
+  }
+
+  async function compressItems(targets) {
+    if (isProcessing || !targets.length) return;
+    isProcessing = true;
+    renderQueue();
+
+    let okCount = 0;
+    for (const item of targets) {
+      try {
+        await compressSingleItem(item);
+        okCount++;
+      } catch (err) {
+        console.error(err);
+        item.status = 'error';
+        item.progress = 100;
+        item.statusMsg = err.message || 'Compression failed';
+        item.note = err.message || 'Compression failed';
+      }
+      renderQueue();
+    }
+
+    isProcessing = false;
+    renderQueue();
+
+    if (okCount === targets.length) {
+      dcShowToast(`Compressed ${okCount} PDF${okCount === 1 ? '' : 's'} successfully.`, 'success');
+    } else if (okCount > 0) {
+      dcShowToast(`Compressed ${okCount} of ${targets.length} PDFs.`, 'info');
+    } else {
+      dcShowToast('PDF compression failed. See item status for details.', 'error');
+    }
+  }
+
+  dcCompressBtn.addEventListener('click', () => {
+    const pending = queue.filter(i => i.status === 'ready' || i.status === 'error');
+    const targets = pending.length > 0 ? pending : queue;
+    compressItems(targets);
+  });
+
+  dcDownloadAllBtn.addEventListener('click', () => {
+    const doneItems = queue.filter(i => i.status === 'done' && i.compressedUrl);
+    doneItems.forEach((item, idx) => {
+      setTimeout(() => {
+        triggerDownload(item.compressedUrl, getOutputFilename(item.name));
+      }, idx * 220);
+    });
+  });
+
+  dcClearAllBtn.addEventListener('click', () => {
+    if (isProcessing) return;
+    queue.forEach(item => {
+      if (item.compressedUrl) URL.revokeObjectURL(item.compressedUrl);
+    });
+    queue = [];
+    renderQueue();
+  });
+
+  // Preview modal events
+  function closeDcPreview() {
+    dcPreviewModal.classList.remove('active');
+    dcPreviewFrame.src = 'about:blank';
+  }
+  dcClosePreviewModal.addEventListener('click', closeDcPreview);
+  dcPreviewModal.addEventListener('click', (e) => {
+    if (e.target === dcPreviewModal) closeDcPreview();
+  });
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && dcPreviewModal.classList.contains('active')) {
+      closeDcPreview();
+    }
+  });
+
+  // File picker & Dropzone
+  dcChooseBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    dcFileInput.click();
+  });
+  dcDropArea.addEventListener('click', (e) => {
+    if (e.target !== dcChooseBtn) dcFileInput.click();
+  });
+  dcFileInput.addEventListener('change', () => {
+    if (dcFileInput.files.length) {
+      addPdfFiles(dcFileInput.files);
+      dcFileInput.value = '';
+    }
+  });
+
+  dcDropArea.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    dcDropArea.classList.add('over');
+  });
+  dcDropArea.addEventListener('dragleave', () => {
+    dcDropArea.classList.remove('over');
+  });
+  dcDropArea.addEventListener('drop', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    dcDropArea.classList.remove('over');
+    dcDragCounter = 0;
+    dcGlobalDropOverlay.classList.remove('active');
+    if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+      addPdfFiles(e.dataTransfer.files);
+    }
+  });
+
+  // Global drag & drop scoped exclusively to Document Compressor
+  let dcDragCounter = 0;
+  window.addEventListener('dragenter', (e) => {
+    e.preventDefault();
+    dcDragCounter++;
+    if (e.dataTransfer && e.dataTransfer.types && Array.from(e.dataTransfer.types).includes('Files')) {
+      dcGlobalDropOverlay.classList.add('active');
+    }
+  });
+  window.addEventListener('dragleave', (e) => {
+    e.preventDefault();
+    dcDragCounter--;
+    if (dcDragCounter <= 0) {
+      dcDragCounter = 0;
+      dcGlobalDropOverlay.classList.remove('active');
+    }
+  });
+  window.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+  });
+  window.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dcDragCounter = 0;
+    dcGlobalDropOverlay.classList.remove('active');
+    if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+      addPdfFiles(e.dataTransfer.files);
+    }
+  });
+
+  applyPreset('recommended');
+  renderQueue();
+})();
 </script>
 </body>
 </html>
